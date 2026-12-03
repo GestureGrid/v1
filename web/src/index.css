@@ -406,6 +406,83 @@ button {
   display: none;
 }
 
+.login__form .form-note:empty {
+  display: none;
+}
+.form-note {
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--good-tint);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.login__lead {
+  margin-top: -0.75rem;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.field__labels {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.field__aside {
+  font-size: 0.875rem;
+}
+.field__hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.login__alt {
+  display: flex;
+  justify-content: center;
+}
+
+/* Sign in / Create account: two halves of one control. */
+.auth-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--ground-2);
+}
+.auth-switch button {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.auth-switch button:hover {
+  color: var(--ink);
+}
+.auth-switch button[aria-pressed='true'] {
+  background: var(--teal);
+  color: var(--on-teal);
+}
+
+/* The reset-password page: the form alone, centred. */
+.login--single {
+  grid-template-columns: 1fr;
+}
+
+.topbar__guest {
+  margin-left: 0.45rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: 0.1em;
+}
+
 /* ---------- App shell ---------- */
 
 .shell__main {

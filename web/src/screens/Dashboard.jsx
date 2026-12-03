@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import Counter from '../components/Counter'
 import { useProgress, levelProgress } from '../lib/progress'
-import { getUser } from '../lib/session'
+import { useAuth } from '../lib/auth'
 import { ALPHABET, imageFor } from '../lib/alphabet'
 import { gsap, entrance, useGSAP } from '../motion/gsap'
 
@@ -16,7 +16,7 @@ function greeting() {
 export default function Dashboard() {
   const { profile } = useProgress()
   const root = useRef(null)
-  const name = getUser()
+  const name = useAuth().user?.name
   const lp = levelProgress(profile.totalXP)
   const signedCount = ALPHABET.filter((l) => profile.signed[l]).length
   // The name, fingerspelled: letters only, at most 12 hands so the row stays one line.

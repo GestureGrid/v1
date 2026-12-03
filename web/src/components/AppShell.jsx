@@ -7,7 +7,7 @@ import { MoonIcon, SunIcon } from './icons'
 import { useTheme } from '../lib/theme'
 import { useHand } from '../lib/hand'
 import { useProgress } from '../lib/progress'
-import { getUser, signOut } from '../lib/session'
+import { useAuth } from '../lib/auth'
 import { gsap, prefersReducedMotion } from '../motion/gsap'
 
 const LINKS = [
@@ -24,7 +24,7 @@ export default function AppShell() {
   const location = useLocation()
   const navRef = useRef(null)
   const barRef = useRef(null)
-  const user = getUser()
+  const { user, accountsEnabled, signOut } = useAuth()
 
   // The active-page underline glides between links instead of jumping.
   useEffect(() => {
@@ -47,8 +47,8 @@ export default function AppShell() {
     return () => window.removeEventListener('resize', onResize)
   }, [location.pathname])
 
-  const handleSignOut = () => {
-    signOut()
+  const handleSignOut = async () => {
+    await signOut()
     navigate('/', { replace: true })
   }
 
@@ -99,8 +99,15 @@ export default function AppShell() {
           >
             {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
           </button>
-          <span className="topbar__name">{user}</span>
-          <button type="button" className="link-button" onClick={handleSignOut}>Sign out</button>
+          <span className="topbar__name" title={user?.email || 'Guest: progress is saved in this browser only'}>
+            {user?.name}
+            {user?.isGuest && <span className="topbar__guest">Guest</span>}
+          </span>
+          {user?.isGuest && accountsEnabled ? (
+            <button type="button" className="link-button" onClick={() => navigate('/?create=1')}>Save progress</button>
+          ) : (
+            <button type="button" className="link-button" onClick={handleSignOut}>Sign out</button>
+          )}
         </div>
       </header>
       <main id="main" className="shell__main" tabIndex={-1}>

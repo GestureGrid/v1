@@ -14,6 +14,9 @@ WHAT'S IN HERE
   cam.py                                Standalone desktop webcam demo (OpenCV window, no browser).
   web/                                  The website (React + Vite frontend). Reference photos
                                         live in web/public/images/.
+  supabase/schema.sql                   Database table for user accounts (optional, see below).
+  deploy/huggingface/                   Dockerfile + Space README for hosting server.py (see DEPLOYING).
+  web/vercel.json                       Vercel setting so page links like /practice/A load.
   asl_model_improved_continued.joblib   Trained model (letters A-Z).
   requirements.txt                      Python packages (pinned versions).
 
@@ -135,6 +138,126 @@ OPTIONAL: activate the venv instead of typing the full path
             Windows:         .venv\Scripts\activate
 
 After that, plain "python server.py" uses the venv. Type "deactivate" when done.
+
+
+===============================================
+OPTIONAL - USER ACCOUNTS (Supabase)
+===============================================
+Without this, the app works in guest mode: people type a name and their progress
+is saved in that browser. With it, people can create an account (email + password)
+and their progress is saved online, on any device. Supabase's free plan is enough.
+
+Step 1. Create a free project at https://supabase.com (New project; pick any name
+        and region, and keep the database password somewhere safe).
+
+Step 2. Create the progress table: in the project, open SQL Editor > New query,
+        paste everything from supabase/schema.sql, and click Run.
+
+Step 3. Tell Supabase where the site runs: Authentication > URL Configuration.
+            Site URL:       http://127.0.0.1:5173
+            Redirect URLs:  http://127.0.0.1:5173/**
+        (When you deploy, add your live address too, e.g. https://your-app.vercel.app/**)
+
+Step 4. Give the website the project's address and public key. Open
+        Project Settings > API (or "Connect" > App frameworks), then create a file
+        called  web/.env.local  containing these two lines with your values:
+
+            VITE_SUPABASE_URL=https://your-project-id.supabase.co
+            VITE_SUPABASE_ANON_KEY=your-anon-public-key
+
+        Use the "anon" / "publishable" key, never the "service_role" / "secret" key.
+        .env.local is not committed to git.
+
+Step 5. Restart "npm run dev". The sign-in page now shows "Sign in" and
+        "Create account", with "Try without an account" underneath.
+
+Notes
+  - New accounts must confirm their email before signing in (Supabase's default).
+    To skip that while testing: Authentication > Sign In / Providers > Email >
+    turn off "Confirm email".
+  - Supabase's built-in email sender only sends a few emails per hour. That's fine
+    for a demo; for real use, set up your own SMTP in Authentication > Emails.
+  - A guest's progress is copied into their account the first time they sign in
+    on that browser.
+  - Free projects pause after about a week with no activity. Restore them from the
+    Supabase dashboard.
+
+
+===============================================
+DEPLOYING (free): Hugging Face + Vercel
+===============================================
+The app is two parts, hosted separately:
+  - Recognition server (server.py + the model)  ->  Hugging Face Spaces (Docker)
+  - Website (web/)                              ->  Vercel
+Accounts keep using your Supabase project. Do the three parts in this order.
+
+
+--- A. Recognition server on Hugging Face Spaces ---
+
+Step 1. Sign up at https://huggingface.co (free).
+
+Step 2. Create a Space: your profile menu > New Space.
+            Space name:  gesture-grid
+            SDK:         Docker  (template: Blank)
+            Hardware:    CPU basic (free)
+            Visibility:  Public  (the website must be able to reach it)
+
+Step 3. In the Space, open Files > Add file > Upload files, and upload these five
+        files so they sit at the Space's top level (not in folders):
+            deploy/huggingface/Dockerfile
+            deploy/huggingface/README.md      (replaces the Space's own README)
+            server.py
+            requirements.txt
+            asl_model_improved_continued.joblib
+        Click "Commit changes to main".
+
+Step 4. Wait for the build (about 5-10 minutes; watch the "Logs" button). When the
+        Space says "Running", open its direct address in a browser:
+            https://<your-hf-username>-gesture-grid.hf.space/
+        (Also shown under the Space's "..." menu > Embed this Space > Direct URL.)
+        You should see:  {"ok": true, ...}
+        Your prediction address is that, plus /predict:
+            https://<your-hf-username>-gesture-grid.hf.space/predict
+
+        Free Spaces sleep after about 48 hours with no visitors. The first sign
+        check after that wakes it up and can take a minute.
+
+
+--- B. Website on Vercel ---
+
+Step 1. Commit and push your latest code to GitHub (Vercel builds from GitHub).
+
+Step 2. Sign in at https://vercel.com with GitHub. Add New > Project > import
+        the GestureGrid/v1 repository.
+
+Step 3. Before deploying, set:
+            Root Directory:   web          (click "Edit" next to it)
+            Framework:        Vite         (detected automatically)
+        and under Environment Variables add three:
+            VITE_SUPABASE_URL       https://<your-project-id>.supabase.co
+                                    (just the address, without /rest/v1/)
+            VITE_SUPABASE_ANON_KEY  your Supabase anon / publishable key
+            VITE_API_URL            https://<your-hf-username>-gesture-grid.hf.space/predict
+
+Step 4. Click Deploy. You get an address like https://gesture-grid.vercel.app
+
+        These values are built into the site. If you change one later, open the
+        project's Deployments tab and Redeploy.
+
+
+--- C. Tell Supabase about the live site ---
+
+In Supabase: Authentication > URL Configuration
+    Site URL:       https://<your-vercel-address>
+    Redirect URLs:  add  https://<your-vercel-address>/**
+                    (keep http://127.0.0.1:5173/** for local development)
+This makes password-reset emails link to the live site.
+
+
+--- Check it ---
+Open the Vercel address, sign in (or try as a guest), open Practice, allow the
+camera and sign a letter. If the camera view says it can't reach the checker,
+open the Hugging Face address from step A4 to wake the server, then try again.
 
 
 ===============================================

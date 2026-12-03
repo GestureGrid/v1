@@ -10,14 +10,15 @@ Run: `.venv\Scripts\python server.py` + `cd web && npm run dev` -> http://127.0.
 - Goal: full redesign of the app (editorial/Swiss layout, GSAP motion); palette now teal + sand highlight + berry, green for correct, on warm white (user choice 2026-12-03, replaced ivory/terracotta/sage)
 - Plan: `PLAN.md` (guidance features), all 6 steps done
 - Done: React+Vite rewrite in `web/`; old `index.html`/`login.html`/`script.js`/`style.css` removed; README/HOW_TO_RUN updated; tested with fake camera (sign, picture, reveal, completion, practice, phone width)
-- In progress: nothing; all uncommitted. Guidance done: tips, cyan target shape (Practice on, Quiz off), finger tips, left-handed mode; camera drawing tracked in-browser every frame (MediaPipe from CDN)
-- Next: 0. Commit + push to origin master (message drafted, awaiting user) 1. User tries with real webcam (lighting threshold 60/255 untested on real dark scene) 2. Commit when asked 3. Remaining ideas: weak-letter practice, word mode, progress page, badges, 60s challenge, sounds, tablet check
+- In progress: deploy prep done (Hugging Face Space for server.py, Vercel for web/); steps in HOW_TO_RUN.txt DEPLOYING. Accounts + deploy files uncommitted since last push.
+- Next: 1. Commit + push (needed before Vercel) 2. User creates HF Space (upload 5 files) and Vercel project (root web, 3 env vars), adds Vercel URL in Supabase 3. Verify live site: sign in, progress saves, sign check works
 - Blockers / open questions: reference photos are watermarked stock (G/J/A/B have printed marks); licensing for public use unknown
 - Updated: 2026-12-03, Claude
 
 ## Rules & gotchas
 - Needs Python 3.11 or older: mediapipe 0.10.9 `mp.solutions` API is missing on 3.13+.
-- Login is cosmetic: any non-empty username/password works.
+- Restarting dev server: TaskStop leaves node on :5173; Stop-Process the PID from netstat first.
+- Accounts: Supabase email+password (`web/src/lib/auth.jsx`, `supabase.js`), progress table `supabase/schema.sql` with RLS; guest mode = name in sessionStorage, progress in localStorage `gestureGridData` (accounts cache `gestureGridData:<uid>`); no `web/.env.local` => guest-only. Claude can't write .env files (permission deny rule).
 - GSAP entrances: use `entrance()` (fromTo + clearProps); bare .from() froze half-faded under StrictMode.
 - Hand images are cut-out PNGs (`web/public/hands/`, regenerate with `tools/cutout_hands.py`); /predict returns `landmarks` for the skeleton; reference points in `web/src/lib/refLandmarks.json` (`tools/ref_landmarks.py`).
 - Camera hand drawing uses in-browser MediaPipe (`web/src/lib/handTracker.js`, loads model from Google CDN, needs internet); letter checking stays on the server.

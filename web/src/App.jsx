@@ -7,10 +7,13 @@ import Dashboard from './screens/Dashboard'
 import Quiz from './screens/Quiz'
 import Practice from './screens/Practice'
 import { ProgressProvider } from './lib/progress'
-import { getUser } from './lib/session'
+import { AuthProvider, useAuth } from './lib/auth'
+import ResetPassword from './screens/ResetPassword'
 
 function RequireUser({ children }) {
-  return getUser() ? children : <Navigate to="/" replace />
+  const { ready, user } = useAuth()
+  if (!ready) return null
+  return user ? children : <Navigate to="/" replace />
 }
 
 // New page: start at the top and move focus to the content for keyboard users.
@@ -25,12 +28,14 @@ function PageReset() {
 
 export default function App() {
   return (
-    <ProgressProvider>
+    <AuthProvider>
+      <ProgressProvider>
       <BrowserRouter>
         <PageReset />
         <RouteCurtain />
         <Routes>
           <Route path="/" element={<Login />} />
+          <Route path="/reset" element={<ResetPassword />} />
           <Route
             element={
               <RequireUser>
@@ -46,6 +51,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
-    </ProgressProvider>
+      </ProgressProvider>
+    </AuthProvider>
   )
 }

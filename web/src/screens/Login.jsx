@@ -1,21 +1,34 @@
 import { useRef, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { GridMark } from '../components/WordMark'
 import { EyeIcon, EyeOffIcon } from '../components/icons'
-import { getUser, signIn } from '../lib/session'
+import { useAuth } from '../lib/auth'
 import { imageFor } from '../lib/alphabet'
 import { gsap, entrance, useGSAP, prefersReducedMotion } from '../motion/gsap'
 
 // The word GRID, fingerspelled with the app's own reference photos.
 const SPELLING = ['G', 'R', 'I', 'D']
 
+const TITLES = {
+  signin: 'Sign in',
+  signup: 'Create an account',
+  forgot: 'Reset your password',
+  guest: 'Try without an account',
+}
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 export default function Login() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const auth = useAuth()
   const root = useRef(null)
-  const [name, setName] = useState('')
+  const [mode, setMode] = useState(() => (!auth.accountsEnabled ? 'guest' : params.get('create') ? 'signup' : 'signin'))
+  const [name, setName] = useState(auth.user?.isGuest ? auth.user.name : '')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
 
   const { contextSafe } = useGSAP(() => {
@@ -44,23 +57,67 @@ export default function Login() {
       .to('.spell__hand', { opacity: 0, yPercent: -25, duration: 0.45, stagger: 0.05, ease: 'power3.in' }, '<')
   })
 
-  if (getUser()) return <Navigate to="/home" replace />
+  // Signed in already (a guest coming to save progress is the exception).
+  const savingGuest = auth.user?.isGuest && params.get('create')
+  if (!auth.ready) return null
+  if (auth.user && !savingGuest) return <Navigate to="/home" replace />
 
-  const onSubmit = (e) => {
-    e.preventDefault()
-    if (!name.trim() || !password.trim()) {
-      setError('Enter a name and a password to continue.')
-      shake()
-      return
-    }
+  const switchTo = (next) => {
+    setMode(next)
     setError('')
-    setBusy(true)
-    // Same short pause as the original sign-in, then into the app.
-    setTimeout(() => {
-      signIn(name.trim())
-      leave(() => navigate('/home', { replace: true }))
-    }, 800)
+    setNote('')
   }
+
+  const fail = (message) => {
+    setError(message)
+    shake()
+  }
+
+  const onSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    setNote('')
+    const n = name.trim()
+    const em = email.trim()
+    if ((mode === 'signup' || mode === 'guest') && !n) return fail('Enter your name.')
+    if (mode !== 'guest' && !EMAIL.test(em)) return fail('Enter a valid email address.')
+    if (mode === 'signup' && password.length < 6) return fail('Use a password of at least 6 characters.')
+    if (mode === 'signin' && !password) return fail('Enter your password.')
+
+    setBusy(true)
+    try {
+      if (mode === 'guest') {
+        auth.continueAsGuest(n)
+      } else if (mode === 'signin') {
+        await auth.signIn(em, password)
+      } else if (mode === 'signup') {
+        const ready = await auth.signUp(n, em, password)
+        if (!ready) {
+          setBusy(false)
+          setPassword('')
+          setMode('signin')
+          setNote(`Almost done. We sent a link to ${em}. Open it to confirm your email, then sign in here.`)
+          return
+        }
+      } else if (mode === 'forgot') {
+        await auth.sendReset(em)
+        setBusy(false)
+        setNote(`If ${em} has an account, a reset link is on its way. Check your inbox.`)
+        return
+      }
+      leave(() => navigate('/home', { replace: true }))
+    } catch (err) {
+      setBusy(false)
+      fail(err.message)
+    }
+  }
+
+  const submitLabel = {
+    signin: busy ? 'Signing in' : 'Sign in',
+    signup: busy ? 'Creating account' : 'Create account',
+    forgot: busy ? 'Sending' : 'Send reset link',
+    guest: 'Start practising',
+  }[mode]
 
   return (
     <div className="login" ref={root}>
@@ -87,45 +144,114 @@ export default function Login() {
 
       <section className="login__panel">
         <form className="login__form" onSubmit={onSubmit} noValidate>
-          <h2>Sign in</h2>
-          <div className="field">
-            <label htmlFor="name">Name</label>
-            <input
-              id="name"
-              autoComplete="username"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-invalid={Boolean(error) && !name.trim()}
-              aria-describedby={error ? 'login-error' : undefined}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <div className="field__with-action">
+          {auth.accountsEnabled && (mode === 'signin' || mode === 'signup') && (
+            <div className="auth-switch" role="group" aria-label="Account">
+              <button type="button" aria-pressed={mode === 'signin'} onClick={() => switchTo('signin')}>Sign in</button>
+              <button type="button" aria-pressed={mode === 'signup'} onClick={() => switchTo('signup')}>Create account</button>
+            </div>
+          )}
+          <h2>{savingGuest && mode === 'signup' ? 'Save your progress' : TITLES[mode]}</h2>
+          {mode === 'signup' && (
+            <p className="login__lead">
+              {savingGuest
+                ? 'Your XP, level and signed letters move into the new account.'
+                : 'Your progress is saved to your account, on any device.'}
+            </p>
+          )}
+          {mode === 'forgot' && <p className="login__lead">Enter your account’s email and we’ll send you a link to choose a new password.</p>}
+          {mode === 'guest' && (
+            <p className="login__lead">
+              {auth.accountsEnabled
+                ? 'Your progress is saved in this browser only. You can create an account later and keep it.'
+                : 'Your progress is saved in this browser.'}
+            </p>
+          )}
+
+          {(mode === 'signup' || mode === 'guest') && (
+            <div className="field">
+              <label htmlFor="name">Your name</label>
               <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                aria-invalid={Boolean(error) && !password.trim()}
+                id="name"
+                autoComplete="given-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-invalid={Boolean(error) && !name.trim()}
                 aria-describedby={error ? 'login-error' : undefined}
               />
-              <button
-                type="button"
-                className="field__action"
-                onClick={() => setShowPassword((s) => !s)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-              >
-                {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-              </button>
             </div>
-          </div>
+          )}
+          {mode !== 'guest' && (
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={Boolean(error) && !EMAIL.test(email.trim())}
+                aria-describedby={error ? 'login-error' : undefined}
+              />
+            </div>
+          )}
+          {(mode === 'signin' || mode === 'signup') && (
+            <div className="field">
+              <div className="field__labels">
+                <label htmlFor="password">Password</label>
+                {mode === 'signin' && (
+                  <button type="button" className="link-button field__aside" onClick={() => switchTo('forgot')}>
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <div className="field__with-action">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={Boolean(error) && !password}
+                  aria-describedby={[error && 'login-error', mode === 'signup' && 'password-hint'].filter(Boolean).join(' ') || undefined}
+                />
+                <button
+                  type="button"
+                  className="field__action"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                </button>
+              </div>
+              {mode === 'signup' && <p id="password-hint" className="field__hint">At least 6 characters.</p>}
+            </div>
+          )}
+
           <p id="login-error" className="form-error" role="alert">{error}</p>
+          <p className="form-note" role="status">{note}</p>
           <button type="submit" className="btn btn--primary btn--wide" disabled={busy}>
-            {busy ? 'Signing in' : 'Sign in'}
+            {submitLabel}
           </button>
+
+          {auth.accountsEnabled && (
+            <div className="login__alt">
+              {mode === 'forgot' || mode === 'guest' ? (
+                <button type="button" className="link-button" onClick={() => switchTo('signin')}>
+                  Back to sign in
+                </button>
+              ) : savingGuest ? (
+                <button type="button" className="link-button" onClick={() => navigate('/home')}>
+                  Keep practising as a guest
+                </button>
+              ) : (
+                <button type="button" className="link-button" onClick={() => switchTo('guest')}>
+                  Try without an account
+                </button>
+              )}
+            </div>
+          )}
         </form>
       </section>
     </div>

@@ -87,6 +87,12 @@ def get_model_classes(m):
         pass
     return None
 
+@app.route("/", methods=["GET"])
+def health():
+    # A quick "is it up?" check, also what a browser shows when opening the server's address.
+    return jsonify({"ok": True, "service": "Gesture Grid recognition", "predict": "POST /predict"}), 200
+
+
 @app.route("/predict", methods=["POST"])
 def predict():
     data = request.get_json()
@@ -151,4 +157,9 @@ def predict():
     return jsonify({"success": True, "pred": pred, "confidence": conf, "top": top_labels, "landmarks": landmarks}), 200
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    # Local development. Deployed copies run under gunicorn instead (see deploy/huggingface/Dockerfile).
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
+        debug=os.environ.get("FLASK_DEBUG", "1") == "1",
+    )

@@ -1,7 +1,6 @@
-// Sign-in is cosmetic, as in the original app: any non-empty name and password
-// is accepted and the name is kept for this browser tab only.
+// Guest sessions: a name kept for this browser tab, no account. Accounts are in auth.jsx.
 const KEY = 'sm_user'
 
-export const getUser = () => sessionStorage.getItem(KEY)
-export const signIn = (name) => sessionStorage.setItem(KEY, name)
-export const signOut = () => sessionStorage.removeItem(KEY)
+export const getGuest = () => sessionStorage.getItem(KEY)
+export const startGuest = (name) => sessionStorage.setItem(KEY, name)
+export const endGuest = () => sessionStorage.removeItem(KEY)

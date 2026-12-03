@@ -11,7 +11,8 @@ Hand landmarks are extracted with [MediaPipe](https://developers.google.com/medi
   - *Random*: work through the whole alphabet in random order.
   - *Practice*: pick any letter from the alphabet strip and practise it, with a reference photo.
 - **Signing and multiple-choice questions**, with hints and answer reveal.
-- **XP, levels and streaks**, plus a record of which letters you have signed correctly, saved in your browser (`localStorage`).
+- **XP, levels and streaks**, plus a record of which letters you have signed correctly.
+- **Accounts (optional)**: email + password sign-in with [Supabase](https://supabase.com), so progress is saved online on any device. Guests can practise without an account; progress then stays in the browser and moves into an account if they create one later. Setup: see *User accounts* in `HOW_TO_RUN.txt`.
 - **Quiz results**: a completion screen with your score, letter by letter.
 - **Desktop demo** (`cam.py`): an OpenCV window that shows predictions live, no browser needed.
 
@@ -86,6 +87,8 @@ npm install
 
 The dev server forwards `/predict` to the backend on port 5000 (see `web/vite.config.js`).
 
+For user accounts, create `web/.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` and run `supabase/schema.sql` in your Supabase project (full steps in `HOW_TO_RUN.txt`). Without it the app runs in guest mode.
+
 ### Desktop demo (optional)
 
 ```bash
@@ -93,6 +96,10 @@ The dev server forwards `/predict` to the backend on port 5000 (see `web/vite.co
 ```
 
 Press `q` to quit.
+
+## Deploying
+
+Free hosting: the recognition server on a Hugging Face Space (Docker, files in `deploy/huggingface/`) and the website on Vercel (root directory `web`, with `VITE_API_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set). Step by step: *DEPLOYING* in `HOW_TO_RUN.txt`.
 
 ## API
 
