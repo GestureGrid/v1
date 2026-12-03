@@ -9,13 +9,13 @@ There are two parts to this guide:
 
 WHAT'S IN HERE
 --------------
-  server.py                             Flask backend. Receives webcam frames from the website
-                                        and returns the predicted ASL letter (port 5000).
+  server.py                             Optional Flask backend (port 5000). Same recognition as the
+                                        browser, for running it server-side instead.
   cam.py                                Standalone desktop webcam demo (OpenCV window, no browser).
   web/                                  The website (React + Vite frontend). Reference photos
                                         live in web/public/images/.
   supabase/schema.sql                   Database table for user accounts (optional, see below).
-  deploy/huggingface/                   Dockerfile + Space README for hosting server.py (see DEPLOYING).
+  web/public/model/forest.json          The trained model, exported for the browser (tools/export_forest.py).
   web/vercel.json                       Vercel setting so page links like /practice/A load.
   asl_model_improved_continued.joblib   Trained model (letters A-Z).
   requirements.txt                      Python packages (pinned versions).
@@ -34,6 +34,9 @@ no matter which Python your system has installed.
 ===============================================
 PART 1 - FIRST-TIME SETUP (do this once)
 ===============================================
+The Python setup below is only needed for server.py, cam.py and re-exporting
+the model. To just run the website, skip to PART 2.
+
 Open a terminal in the project folder (the folder this file is in), then follow the
 steps for your operating system.
 
@@ -89,17 +92,11 @@ to a different computer.
 ===============================================
 PART 2 - RUNNING THE APP (every time)
 ===============================================
-You need TWO terminals, both opened in the project folder.
+Letter recognition runs inside the browser, so only the website needs starting.
+Open a terminal in the project folder.
 
-Step 1. In the FIRST terminal, start the backend server and leave it running:
-
-            Linux / macOS:   .venv/bin/python server.py
-            Windows:         .venv\Scripts\python server.py
-
-        Wait until you see:  "Running on http://127.0.0.1:5000"
-
-Step 2. In the SECOND terminal, start the website (needs Node.js 20 or newer,
-        from https://nodejs.org). The first time only, install its packages:
+Step 1. Start the website (needs Node.js 20 or newer, from https://nodejs.org).
+        The first time only, install its packages:
 
             cd web
             npm install
@@ -111,17 +108,37 @@ Step 2. In the SECOND terminal, start the website (needs Node.js 20 or newer,
 
         Wait until you see:  "Local: http://127.0.0.1:5173/"
 
-Step 3. In your browser go to:
+Step 2. In your browser go to:
 
             http://127.0.0.1:5173/
 
-        Enter any name and password (the sign-in is only cosmetic) and allow camera
-        access when the browser asks.
+        Sign in (see OPTIONAL - USER ACCOUNTS) or choose "Try without an account",
+        and allow camera access when the browser asks. The first time, the sign
+        checker takes a few seconds to load (it needs an internet connection).
 
-To stop: press Ctrl+C in each terminal.
+To stop: press Ctrl+C in the terminal.
 
-The website forwards recognition requests (/predict) to server.py on port 5000,
-so both terminals must be running.
+How recognition works: MediaPipe finds the 21 hand points in the browser, and the
+trained model (exported to web/public/model/forest.json) picks the letter. It gives
+the same letters as server.py for the same hand points.
+
+
+OPTIONAL: use the Python server for recognition instead
+-------------------------------------------------------
+server.py does the same job on the server side (the original setup). To use it,
+start it in a second terminal ( .venv\Scripts\python server.py  on Windows,
+.venv/bin/python server.py  on Linux/macOS ), and add this line to web/.env.local,
+then restart npm run dev:
+
+            VITE_RECOGNITION=server
+
+
+OPTIONAL: after retraining the model
+------------------------------------
+If you replace asl_model_improved_continued.joblib, export it again for the browser:
+
+            Windows:         .venv\Scripts\python tools\export_forest.py
+            Linux / macOS:   .venv/bin/python tools/export_forest.py
 
 
 OPTIONAL: desktop webcam demo (no browser, no server needed)
@@ -184,46 +201,14 @@ Notes
 
 
 ===============================================
-DEPLOYING (free): Hugging Face + Vercel
+DEPLOYING (free): Vercel
 ===============================================
-The app is two parts, hosted separately:
-  - Recognition server (server.py + the model)  ->  Hugging Face Spaces (Docker)
-  - Website (web/)                              ->  Vercel
-Accounts keep using your Supabase project. Do the three parts in this order.
+Recognition runs in the browser, so the whole app is a static website: Vercel's
+free plan hosts it, with no server to keep running. Accounts keep using your
+Supabase project.
 
 
---- A. Recognition server on Hugging Face Spaces ---
-
-Step 1. Sign up at https://huggingface.co (free).
-
-Step 2. Create a Space: your profile menu > New Space.
-            Space name:  gesture-grid
-            SDK:         Docker  (template: Blank)
-            Hardware:    CPU basic (free)
-            Visibility:  Public  (the website must be able to reach it)
-
-Step 3. In the Space, open Files > Add file > Upload files, and upload these five
-        files so they sit at the Space's top level (not in folders):
-            deploy/huggingface/Dockerfile
-            deploy/huggingface/README.md      (replaces the Space's own README)
-            server.py
-            requirements.txt
-            asl_model_improved_continued.joblib
-        Click "Commit changes to main".
-
-Step 4. Wait for the build (about 5-10 minutes; watch the "Logs" button). When the
-        Space says "Running", open its direct address in a browser:
-            https://<your-hf-username>-gesture-grid.hf.space/
-        (Also shown under the Space's "..." menu > Embed this Space > Direct URL.)
-        You should see:  {"ok": true, ...}
-        Your prediction address is that, plus /predict:
-            https://<your-hf-username>-gesture-grid.hf.space/predict
-
-        Free Spaces sleep after about 48 hours with no visitors. The first sign
-        check after that wakes it up and can take a minute.
-
-
---- B. Website on Vercel ---
+--- A. Website on Vercel ---
 
 Step 1. Commit and push your latest code to GitHub (Vercel builds from GitHub).
 
@@ -233,19 +218,19 @@ Step 2. Sign in at https://vercel.com with GitHub. Add New > Project > import
 Step 3. Before deploying, set:
             Root Directory:   web          (click "Edit" next to it)
             Framework:        Vite         (detected automatically)
-        and under Environment Variables add three:
+        and under Environment Variables add two:
             VITE_SUPABASE_URL       https://<your-project-id>.supabase.co
                                     (just the address, without /rest/v1/)
             VITE_SUPABASE_ANON_KEY  your Supabase anon / publishable key
-            VITE_API_URL            https://<your-hf-username>-gesture-grid.hf.space/predict
 
 Step 4. Click Deploy. You get an address like https://gesture-grid.vercel.app
 
         These values are built into the site. If you change one later, open the
-        project's Deployments tab and Redeploy.
+        project's Deployments tab and Redeploy. Every push to GitHub redeploys
+        automatically.
 
 
---- C. Tell Supabase about the live site ---
+--- B. Tell Supabase about the live site ---
 
 In Supabase: Authentication > URL Configuration
     Site URL:       https://<your-vercel-address>
@@ -256,8 +241,8 @@ This makes password-reset emails link to the live site.
 
 --- Check it ---
 Open the Vercel address, sign in (or try as a guest), open Practice, allow the
-camera and sign a letter. If the camera view says it can't reach the checker,
-open the Hugging Face address from step A4 to wake the server, then try again.
+camera and sign a letter. Browsers only allow the camera on https:// sites, which
+Vercel provides.
 
 
 ===============================================

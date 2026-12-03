@@ -6,7 +6,7 @@ Hand landmarks are extracted with [MediaPipe](https://developers.google.com/medi
 
 ## Features
 
-- **Live sign recognition**: the browser sends webcam frames to a Flask backend a few times a second and accepts the sign automatically once it matches. No button to press.
+- **Live sign recognition, in the browser**: MediaPipe finds your hand points and the trained random forest (exported to `web/public/model/forest.json`) reads the letter a few times a second, accepting the sign automatically once it matches. No button to press and no server needed. The Flask backend (`server.py`) does the same job server-side and can be switched on with `VITE_RECOGNITION=server`.
 - **Two learning modes**:
   - *Random*: work through the whole alphabet in random order.
   - *Practice*: pick any letter from the alphabet strip and practise it, with a reference photo.
@@ -68,24 +68,18 @@ npm install
 
 ## Running
 
-1. **Start the backend** (leave this terminal open):
-
-   ```bash
-   .venv/bin/python server.py        # Windows: .venv\Scripts\python server.py
-   ```
-
-   Wait for `Running on http://127.0.0.1:5000`.
-
-2. **Start the website** from a second terminal:
+1. **Start the website**:
 
    ```bash
    cd web
    npm run dev
    ```
 
-3. Open **http://127.0.0.1:5173/**, enter any name and password (sign-in is cosmetic), and allow camera access.
+2. Open **http://127.0.0.1:5173/**, sign in or choose *Try without an account*, and allow camera access. Recognition runs in the browser; the first load fetches MediaPipe and the model (internet needed).
 
-The dev server forwards `/predict` to the backend on port 5000 (see `web/vite.config.js`).
+**Optional, server-side recognition:** start `server.py` (`.venv/bin/python server.py`, Windows `.venv\Scripts\python server.py`) and set `VITE_RECOGNITION=server` in `web/.env.local`. The dev server forwards `/predict` to port 5000 (see `web/vite.config.js`).
+
+**After retraining the model:** run `tools/export_forest.py` to refresh `web/public/model/forest.json`.
 
 For user accounts, create `web/.env.local` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` and run `supabase/schema.sql` in your Supabase project (full steps in `HOW_TO_RUN.txt`). Without it the app runs in guest mode.
 
@@ -99,7 +93,7 @@ Press `q` to quit.
 
 ## Deploying
 
-Free hosting: the recognition server on a Hugging Face Space (Docker, files in `deploy/huggingface/`) and the website on Vercel (root directory `web`, with `VITE_API_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set). Step by step: *DEPLOYING* in `HOW_TO_RUN.txt`.
+The app is a static site, so it deploys free on Vercel: root directory `web`, with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set. Step by step: *DEPLOYING* in `HOW_TO_RUN.txt`.
 
 ## API
 
@@ -131,7 +125,7 @@ If no hand is found in the frame, the response has `"error": "no_hand_detected"`
 | `module 'mediapipe' has no attribute 'solutions'` | You're using the system Python. Run with `.venv/bin/python`. |
 | `InconsistentVersionWarning ... StandardScaler` | The model was saved with scikit-learn 1.7.2. Reinstall from `requirements.txt`. |
 | `Address already in use` | Another copy is running on port 5000 or 5173. Stop it first. |
-| Camera panel says it can't reach the recogniser | Make sure `server.py` is running on port 5000. |
+| Camera panel says the sign checker couldn't load | Check the internet connection and reload (MediaPipe loads from Google's CDN). In server mode, make sure `server.py` is running on port 5000. |
 | Camera won't open in `cam.py` | Close any browser tab that is already using the webcam. |
 
 More detail is in [HOW_TO_RUN.txt](HOW_TO_RUN.txt).

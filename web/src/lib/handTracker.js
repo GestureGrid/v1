@@ -1,6 +1,6 @@
-// Hand tracking in the browser, only for drawing the hand smoothly over the
-// camera (about 30 times a second). Recognising the letter still happens on the
-// server, unchanged. The engine and model load once, from Google's CDN.
+// Hand tracking in the browser: MediaPipe finds the 21 hand points on every camera
+// frame. They drive the drawing over the camera and the letter recogniser
+// (lib/recognise.js). The engine and hand model load once, from Google's CDN.
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm'
 const MODEL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
@@ -26,7 +26,7 @@ export function loadHandTracker() {
     loading = create('GPU')
       .catch(() => create('CPU'))
       .catch((err) => {
-        console.warn('Hand tracker unavailable; using server points for the drawing.', err)
+        console.warn('Hand tracker could not load.', err)
         return null
       })
   }
@@ -34,18 +34,29 @@ export function loadHandTracker() {
 }
 
 let lastTime = -1
-let lastResult = null
+let lastRaw = null
 
 /**
- * The 21 hand points for the video's current frame, as on-screen fractions
- * (the video is shown mirrored), or null when no hand is visible.
+ * MediaPipe's 21 hand points for the video's current frame, as it reports them:
+ * [x, y, z] with x and y as 0-1 fractions of the (unmirrored) camera image.
+ * null when no hand is visible, undefined when the video isn't ready.
+ * Each camera frame is read once, however many callers ask for it.
+ */
+export function trackRaw(tracker, video) {
+  if (!tracker || !video || video.readyState < 2 || !video.videoWidth) return undefined
+  if (video.currentTime !== lastTime) {
+    lastTime = video.currentTime
+    const hand = tracker.detectForVideo(video, performance.now()).landmarks?.[0]
+    lastRaw = hand ? hand.map((p) => [p.x, p.y, p.z]) : null
+  }
+  return lastRaw
+}
+
+/**
+ * The same points as on-screen fractions (the video is shown mirrored), for
+ * drawing, or null when no hand is visible.
  */
 export function trackFrame(tracker, video) {
-  if (!tracker || !video || video.readyState < 2 || !video.videoWidth) return undefined
-  if (video.currentTime === lastTime) return lastResult
-  lastTime = video.currentTime
-  const res = tracker.detectForVideo(video, performance.now())
-  const hand = res.landmarks?.[0]
-  lastResult = hand ? hand.map((p) => [1 - p.x, p.y]) : null
-  return lastResult
+  const raw = trackRaw(tracker, video)
+  return raw ? raw.map(([x, y]) => [1 - x, y]) : raw
 }

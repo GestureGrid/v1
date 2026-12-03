@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { sendForPrediction } from '../lib/recognizer'
+import { prepareRecogniser, recognise } from '../lib/recognise'
 import { getHand } from '../lib/hand'
 
 // Continuous sign checking, ported unchanged in behaviour from the original script.js.
+// Recognition now runs in the browser (lib/recognise.js); the timings below are unchanged.
 const AUTO_INTERVAL_MS = 300 // pause between checks
 const CORRECT_FRAMES_NEEDED = 2 // target letter seen this many frames in a row -> correct
 const WRONG_FRAMES_NEEDED = 5 // same wrong letter held ~2.5 s -> one wrong attempt
@@ -24,9 +25,10 @@ if (tiny) {
   tiny.height = 24
 }
 
-// The recogniser was trained on mirrored right hands. A right hand is sent
-// mirrored (as on screen); a left hand is sent unmirrored, which makes it look
-// like a mirrored right hand to the model.
+// The recogniser was trained on mirrored right hands. A right hand is read
+// mirrored (as on screen); a left hand unmirrored, which makes it look like a
+// mirrored right hand to the model. (The frame itself is only captured in
+// server mode.)
 function captureFrame(video, mirror) {
   const ctx = canvas.getContext('2d')
   ctx.save()
@@ -58,7 +60,7 @@ function topList(result) {
 }
 
 /**
- * status.kind: 'waiting' | 'nohand' | 'seeing' | 'correct' | 'wrong' | 'offline' | 'error' | 'paused'
+ * status.kind: 'waiting' | 'loading' | 'nohand' | 'seeing' | 'correct' | 'wrong' | 'offline' | 'error' | 'paused'
  * onCorrect(status) / onWrong(status) fire once per detected outcome.
  * The loop stops after a correct sign; changing `target` or calling restart() starts it again.
  */
@@ -78,6 +80,7 @@ export function useAutoCheck({ videoRef, active, target, onCorrect, onWrong }) {
     let cooldownUntil = 0
     setStatus(paused ? { kind: 'paused' } : { kind: 'waiting' })
     if (paused) return undefined
+    prepareRecogniser()
 
     const schedule = () => {
       clearTimeout(timer)
@@ -92,13 +95,14 @@ export function useAutoCheck({ videoRef, active, target, onCorrect, onWrong }) {
 
       const mirror = getHand() !== 'left'
       const dark = brightness(video) < DARK_BELOW
-      const result = await sendForPrediction(captureFrame(video, mirror))
+      const result = await recognise(video, mirror, () => captureFrame(video, mirror))
       if (!alive) return
 
       if (!result.success) {
         lastPred = null
         streak = 0
-        setStatus({ kind: result.error === 'network' ? 'offline' : 'error' })
+        const kind = { loading: 'loading', network: 'offline', unavailable: 'offline' }[result.error] || 'error'
+        setStatus({ kind })
         return schedule()
       }
       if (result.error === 'no_hand_detected' || !result.pred) {

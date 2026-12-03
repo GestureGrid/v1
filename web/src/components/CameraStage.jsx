@@ -10,6 +10,8 @@ function readout(status, target) {
   switch (status.kind) {
     case 'waiting':
       return { text: 'Starting the check', tone: 'quiet' }
+    case 'loading':
+      return { text: 'Loading the sign checker. The first time takes a few seconds.', tone: 'quiet' }
     case 'nohand':
       return { text: 'Show your hand inside the frame', tone: 'quiet' }
     case 'paused':
@@ -17,7 +19,7 @@ function readout(status, target) {
     case 'revealed':
       return { text: 'Checking stopped. Copy the photo, then continue.', tone: 'quiet' }
     case 'offline':
-      return { text: "Can't reach the recogniser. Start server.py and it will reconnect.", tone: 'alert' }
+      return { text: "The sign checker couldn't load. Check your internet connection, then reload the page.", tone: 'alert' }
     case 'error':
       return { text: "Couldn't read that frame. Trying again.", tone: 'alert' }
     case 'correct':
