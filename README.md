@@ -1,4 +1,4 @@
-# SignMaster: ASL Alphabet Recognition
+# Gesture Grid: learn the ASL alphabet
 
 A web app for learning the American Sign Language (ASL) alphabet. You sign a letter in front of your webcam, and a machine-learning model checks whether you got it right.
 
@@ -6,12 +6,13 @@ Hand landmarks are extracted with [MediaPipe](https://developers.google.com/medi
 
 ## Features
 
-- **Live sign recognition**: the browser sends webcam frames to a Flask backend, which returns the predicted letter, its confidence, and the top 3 guesses.
+- **Live sign recognition**: the browser sends webcam frames to a Flask backend a few times a second and accepts the sign automatically once it matches. No button to press.
 - **Two learning modes**:
   - *Random*: work through the whole alphabet in random order.
-  - *Practice*: pick any letter from the sidebar and practice it, with a reference image.
+  - *Practice*: pick any letter from the alphabet strip and practise it, with a reference photo.
 - **Signing and multiple-choice questions**, with hints and answer reveal.
-- **XP and levels**: progress is saved in your browser (`localStorage`).
+- **XP, levels and streaks**, plus a record of which letters you have signed correctly, saved in your browser (`localStorage`).
+- **Quiz results**: a completion screen with your score, letter by letter.
 - **Desktop demo** (`cam.py`): an OpenCV window that shows predictions live, no browser needed.
 
 ## Project structure
@@ -21,11 +22,12 @@ Hand landmarks are extracted with [MediaPipe](https://developers.google.com/medi
 ├── server.py                            # Flask backend: POST /predict (port 5000)
 ├── cam.py                               # Standalone OpenCV webcam demo
 ├── asl_model_improved_continued.joblib  # Trained classifier (letters A–Z)
-├── login.html                           # Login page (cosmetic, no real auth)
-├── index.html                           # Main learning app
-├── script.js                            # Frontend logic (quiz, webcam capture, XP)
-├── style.css                            # Styles
-├── images/                              # Reference images A.jpg–Z.jpg and logo
+├── web/                                 # Frontend: React + Vite + GSAP
+│   ├── src/screens/                     # Sign in, Home, Random quiz, Practice, Completion
+│   ├── src/hooks/useAutoCheck.js        # Continuous sign checking against /predict
+│   ├── src/lib/progress.jsx             # XP, levels, streaks (localStorage)
+│   └── public/images/                   # Reference photos A.jpg–Z.jpg
+├── PRODUCT.md                           # Who the product is for and what it must do
 ├── final hand/                          # Placeholder for Arduino servo code (empty for now)
 ├── requirements.txt                     # Pinned Python dependencies
 └── HOW_TO_RUN.txt                       # Detailed run and troubleshooting notes
@@ -35,6 +37,7 @@ Hand landmarks are extracted with [MediaPipe](https://developers.google.com/medi
 
 - **Python 3.11** (or older). The code uses MediaPipe's `mp.solutions` API, which only exists in older MediaPipe releases (0.10.9 here), and those don't support Python 3.13+.
 - A webcam.
+- **Node.js 20+** for the website.
 - A modern browser (Chrome, Firefox, or Edge).
 
 ## Setup
@@ -55,6 +58,13 @@ py -3.11 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 ```
 
+Then install the website's packages:
+
+```bash
+cd web
+npm install
+```
+
 ## Running
 
 1. **Start the backend** (leave this terminal open):
@@ -65,13 +75,16 @@ py -3.11 -m venv .venv
 
    Wait for `Running on http://127.0.0.1:5000`.
 
-2. **Serve the frontend** from a second terminal:
+2. **Start the website** from a second terminal:
 
    ```bash
-   python3 -m http.server 8000
+   cd web
+   npm run dev
    ```
 
-3. Open **http://localhost:8000/login.html**, enter any username and password, and allow camera access.
+3. Open **http://127.0.0.1:5173/**, enter any name and password (sign-in is cosmetic), and allow camera access.
+
+The dev server forwards `/predict` to the backend on port 5000 (see `web/vite.config.js`).
 
 ### Desktop demo (optional)
 
@@ -110,8 +123,8 @@ If no hand is found in the frame, the response has `"error": "no_hand_detected"`
 | --- | --- |
 | `module 'mediapipe' has no attribute 'solutions'` | You're using the system Python. Run with `.venv/bin/python`. |
 | `InconsistentVersionWarning ... StandardScaler` | The model was saved with scikit-learn 1.7.2. Reinstall from `requirements.txt`. |
-| `Address already in use` | Another copy is running on port 5000 or 8000. Stop it first. |
-| No predictions in the website | Make sure `server.py` is running. The frontend calls `http://127.0.0.1:5000/predict`. |
+| `Address already in use` | Another copy is running on port 5000 or 5173. Stop it first. |
+| Camera panel says it can't reach the recogniser | Make sure `server.py` is running on port 5000. |
 | Camera won't open in `cam.py` | Close any browser tab that is already using the webcam. |
 
 More detail is in [HOW_TO_RUN.txt](HOW_TO_RUN.txt).
@@ -120,4 +133,4 @@ More detail is in [HOW_TO_RUN.txt](HOW_TO_RUN.txt).
 
 - **Backend**: Python, Flask, Flask-CORS
 - **Vision / ML**: MediaPipe Hands, OpenCV, NumPy, scikit-learn, joblib
-- **Frontend**: HTML, CSS, vanilla JavaScript, Font Awesome
+- **Frontend**: React, Vite, React Router, GSAP, Geist typeface

@@ -3,6 +3,7 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 import os
 import base64
+import threading
 import cv2
 import numpy as np
 import joblib
@@ -59,15 +60,20 @@ def compute_features_from_landmarks(pts):
         feats.extend(v.tolist())
     return np.array(feats, dtype=float)
 
+# One shared detector: building a new one per request is slow, and the frontend
+# now polls several frames a second. MediaPipe graphs aren't thread-safe, so lock it.
+_hands = mp_hands.Hands(static_image_mode=True, max_num_hands=1, min_detection_confidence=0.5)
+_hands_lock = threading.Lock()
+
 def extract_feats_from_image_bgr(bgr):
-    with mp_hands.Hands(static_image_mode=True, max_num_hands=1, min_detection_confidence=0.5) as hands:
-        img_rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-        res = hands.process(img_rgb)
-        if not res.multi_hand_landmarks:
-            raise ValueError("no_hand")
-        lm = res.multi_hand_landmarks[0].landmark
-        pts = np.array([[p.x, p.y, p.z] for p in lm], dtype=float)
-        return compute_features_from_landmarks(pts)
+    img_rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    with _hands_lock:
+        res = _hands.process(img_rgb)
+    if not res.multi_hand_landmarks:
+        raise ValueError("no_hand")
+    lm = res.multi_hand_landmarks[0].landmark
+    pts = np.array([[p.x, p.y, p.z] for p in lm], dtype=float)
+    return compute_features_from_landmarks(pts), pts
 
 def get_model_classes(m):
     if hasattr(m, "classes_"):
@@ -100,7 +106,7 @@ def predict():
         return jsonify({"success": False, "error": "invalid_image", "detail": str(e)}), 400
 
     try:
-        feats = extract_feats_from_image_bgr(bgr)
+        feats, pts = extract_feats_from_image_bgr(bgr)
     except ValueError as e:
         # IMPORTANT: return success=True so frontend counts this as an attempt.
         # Still include "error" so UI can show "no hand detected".
@@ -139,7 +145,10 @@ def predict():
         except Exception as e:
             return jsonify({"success": False, "error": "model_error", "detail": str(e)}), 500
 
-    return jsonify({"success": True, "pred": pred, "confidence": conf, "top": top_labels}), 200
+    # The 21 hand points (x, y as 0-1 fractions of the frame), so the site can draw the hand it read.
+    landmarks = [[round(float(x), 4), round(float(y), 4)] for x, y in pts[:, :2]]
+
+    return jsonify({"success": True, "pred": pred, "confidence": conf, "top": top_labels, "landmarks": landmarks}), 200
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

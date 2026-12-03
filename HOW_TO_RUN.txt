@@ -1,5 +1,5 @@
-SignMaster (ASL sign recognition) - How to run
-===============================================
+Gesture Grid (ASL alphabet learning) - How to run
+=================================================
 
 There are two parts to this guide:
 
@@ -12,7 +12,8 @@ WHAT'S IN HERE
   server.py                             Flask backend. Receives webcam frames from the website
                                         and returns the predicted ASL letter (port 5000).
   cam.py                                Standalone desktop webcam demo (OpenCV window, no browser).
-  login.html / index.html / script.js   The website (frontend).
+  web/                                  The website (React + Vite frontend). Reference photos
+                                        live in web/public/images/.
   asl_model_improved_continued.joblib   Trained model (letters A-Z).
   requirements.txt                      Python packages (pinned versions).
 
@@ -94,22 +95,30 @@ Step 1. In the FIRST terminal, start the backend server and leave it running:
 
         Wait until you see:  "Running on http://127.0.0.1:5000"
 
-Step 2. In the SECOND terminal, serve the website:
+Step 2. In the SECOND terminal, start the website (needs Node.js 20 or newer,
+        from https://nodejs.org). The first time only, install its packages:
 
-            Linux / macOS:   python3 -m http.server 8000
-            Windows:         py -m http.server 8000
+            cd web
+            npm install
+
+        Then, every time:
+
+            cd web
+            npm run dev
+
+        Wait until you see:  "Local: http://127.0.0.1:5173/"
 
 Step 3. In your browser go to:
 
-            http://localhost:8000/login.html
+            http://127.0.0.1:5173/
 
-        Enter any username/password (the login is only cosmetic) and allow camera
+        Enter any name and password (the sign-in is only cosmetic) and allow camera
         access when the browser asks.
 
 To stop: press Ctrl+C in each terminal.
 
-(Opening login.html straight from the file manager usually works too, but serving it on
-localhost is the more reliable way to get camera permission in every browser.)
+The website forwards recognition requests (/predict) to server.py on port 5000,
+so both terminals must be running.
 
 
 OPTIONAL: desktop webcam demo (no browser, no server needed)
@@ -142,12 +151,16 @@ TROUBLESHOOTING
       Wrong scikit-learn version. The model was saved with 1.7.2; reinstall from
       requirements.txt (PART 1, step 3).
 
-- "Address already in use" on port 5000 or 8000
+- "Address already in use" on port 5000 or 5173
       Another copy is still running. Close it, or find it with:  ss -ltnp | grep 5000
 
 - Website shows no predictions
-      Make sure server.py is running (PART 2, step 1). The site sends frames to
-      http://127.0.0.1:5000/predict (see script.js).
+      Make sure server.py is running (PART 2, step 1). The camera panel says
+      "Can't reach the recogniser" when it isn't. The site sends frames to /predict,
+      which web/vite.config.js forwards to http://127.0.0.1:5000/predict.
+
+- Progress (XP, level, streak) is saved in the browser for each web address, so
+  it starts from zero if you open the site at a different address.
 
 - Camera not opening in cam.py
       Check that another app (e.g. the browser tab) isn't already using the webcam.
