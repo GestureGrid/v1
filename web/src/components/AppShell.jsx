@@ -3,9 +3,10 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import WordMark from './WordMark'
 import Counter from './Counter'
 import LevelUpToast from './LevelUpToast'
-import { MoonIcon, SunIcon } from './icons'
+import { MoonIcon, SoundOffIcon, SoundOnIcon, SunIcon } from './icons'
 import { useTheme } from '../lib/theme'
 import { useHand } from '../lib/hand'
+import { useSound } from '../lib/sound'
 import { useProgress } from '../lib/progress'
 import { useAuth } from '../lib/auth'
 import { gsap, prefersReducedMotion } from '../motion/gsap'
@@ -20,6 +21,7 @@ export default function AppShell() {
   const { profile } = useProgress()
   const { theme, toggle: toggleTheme } = useTheme()
   const { hand, toggle: toggleHand } = useHand()
+  const { muted, toggle: toggleSound } = useSound()
   const navigate = useNavigate()
   const location = useLocation()
   const navRef = useRef(null)
@@ -89,6 +91,16 @@ export default function AppShell() {
             title={hand === 'left' ? 'Signing with your left hand. Switch to right.' : 'Signing with your right hand. Switch to left.'}
           >
             {hand === 'left' ? 'Left hand' : 'Right hand'}
+          </button>
+          <button
+            type="button"
+            className="topbar__theme"
+            onClick={toggleSound}
+            aria-pressed={muted}
+            aria-label={muted ? 'Sound is off. Turn sound on' : 'Sound is on. Mute sound'}
+            title={muted ? 'Turn sound on' : 'Mute sound'}
+          >
+            {muted ? <SoundOffIcon /> : <SoundOnIcon />}
           </button>
           <button
             type="button"

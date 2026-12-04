@@ -10,6 +10,8 @@ import { useAutoCheck } from '../hooks/useAutoCheck'
 import { flashEdge } from '../components/edgeGlow'
 import { useProgress, XP } from '../lib/progress'
 import { ALPHABET, imageFor, shuffle } from '../lib/alphabet'
+import { speakLetter, stopSpeaking } from '../lib/speech'
+import { playCorrect, playWrong } from '../lib/sound'
 import { gsap, entrance, useGSAP, prefersReducedMotion } from '../motion/gsap'
 
 const REVEAL_AFTER = 4 // wrong attempts before the answer is shown
@@ -78,9 +80,16 @@ export default function Quiz() {
 
   useEffect(() => () => clearTimeout(advanceTimer.current), [])
 
+  // Say each new letter out loud. Picture questions stay silent: saying the letter would give the answer away.
+  useEffect(() => {
+    if (type === 'sign') speakLetter(letter)
+    return stopSpeaking
+  }, [quiz, index, type, letter])
+
   const onCorrect = useCallback(() => {
     recordCorrect(XP.sign, letter)
     flashEdge('good')
+    playCorrect()
     earned.current += XP.sign
     setResult('correct')
     setSolved(true)
@@ -92,6 +101,7 @@ export default function Quiz() {
   const onWrong = useCallback((s) => {
     recordWrong()
     flashEdge('bad')
+    playWrong()
     setLastWrong(s.pred)
     setAttempts((a) => {
       const n = a + 1
@@ -116,12 +126,14 @@ export default function Quiz() {
     if (choice === letter) {
       recordCorrect(XP.picture)
       flashEdge('good')
+      playCorrect()
       earned.current += XP.picture
       setResult('correct')
       setAnnounce(`Correct. It is ${letter}. Plus ${XP.picture} XP.`)
     } else {
       recordWrong()
       flashEdge('bad')
+      playWrong()
       setResult('missed')
       setAnnounce(`Not this time. It is ${letter}.`)
     }

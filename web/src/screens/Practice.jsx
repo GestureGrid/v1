@@ -9,6 +9,8 @@ import { useCamera } from '../hooks/useCamera'
 import { useAutoCheck } from '../hooks/useAutoCheck'
 import { useProgress, XP } from '../lib/progress'
 import { ALPHABET, imageFor } from '../lib/alphabet'
+import { speakLetter, stopSpeaking } from '../lib/speech'
+import { playCorrect, playWrong } from '../lib/sound'
 import { gsap, useGSAP, prefersReducedMotion } from '../motion/gsap'
 
 const ADVANCE_MS = 2000
@@ -43,12 +45,19 @@ export default function Practice() {
   }
   useEffect(() => () => clearTimeout(advanceTimer.current), [letter])
 
+  // Say each new letter out loud.
+  useEffect(() => {
+    speakLetter(letter)
+    return stopSpeaking
+  }, [letter])
+
   const go = useCallback((l) => navigate(`/practice/${l}`), [navigate])
   const nextLetter = letter ? ALPHABET[(ALPHABET.indexOf(letter) + 1) % ALPHABET.length] : 'A'
 
   const onCorrect = useCallback(() => {
     recordCorrect(XP.sign, letter)
     flashEdge('good')
+    playCorrect()
     setSolved(true)
     setAnnounce(`Correct. That is ${letter}. Plus ${XP.sign} XP. Moving to ${nextLetter}.`)
     advanceTimer.current = setTimeout(() => go(nextLetter), ADVANCE_MS)
@@ -57,6 +66,7 @@ export default function Practice() {
   const onWrong = useCallback((s) => {
     recordWrong()
     flashEdge('bad')
+    playWrong()
     setLastWrong(s.pred)
     setAttempts((a) => a + 1)
     setAnnounce(`Not quite. That looked like ${s.pred}.`)

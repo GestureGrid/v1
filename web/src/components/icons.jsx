@@ -39,3 +39,9 @@ export const SunIcon = (p) => (
 export const MoonIcon = (p) => (
   <svg {...base} {...p}><path d="M16.5 12.2A6.75 6.75 0 017.8 3.5a6.75 6.75 0 108.7 8.7z" /></svg>
 )
+export const SoundOnIcon = (p) => (
+  <svg {...base} {...p}><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" /><path d="M13.5 7.5a3.5 3.5 0 010 5M15.5 5a7 7 0 010 10" /></svg>
+)
+export const SoundOffIcon = (p) => (
+  <svg {...base} {...p}><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" /><path d="M13.5 8l4 4M17.5 8l-4 4" /></svg>
+)

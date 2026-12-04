@@ -10,10 +10,10 @@ Run: `cd web && npm run dev` -> http://127.0.0.1:5173/. Recognition runs in the 
 - Goal: full redesign of the app (editorial/Swiss layout, GSAP motion); palette now teal + sand highlight + berry, green for correct, on warm white (user choice 2026-12-03, replaced ivory/terracotta/sage)
 - Plan: `PLAN.md` (guidance features), all 6 steps done
 - Done: React+Vite rewrite in `web/`; old `index.html`/`login.html`/`script.js`/`style.css` removed; README/HOW_TO_RUN updated; tested with fake camera (sign, picture, reveal, completion, practice, phone width)
-- In progress: browser recognition done and tested; deploy is Vercel-only (HOW_TO_RUN DEPLOYING). Accounts + browser recognition uncommitted since last push.
-- Next: 0. User tries it with real webcam (before pushing) 1. User commits + pushes 2. User creates Vercel project (root web, 2 Supabase env vars) and adds Vercel URL in Supabase 3. Claude checks the live site
+- In progress: spoken letters + correct/wrong sounds + mute toggle (`web/src/lib/speech.js`, `sound.js`) done and browser-tested, not committed yet.
+- Next: commit + push spoken letters; optional ideas: word mode, hold-to-confirm ring, 60-second challenge, weak-letter practice, progress page, badges; consider retraining/improving the model (19/26 reference photos correct)
 - Blockers / open questions: reference photos are watermarked stock (G/J/A/B have printed marks); licensing for public use unknown
-- Updated: 2026-12-03, Claude
+- Updated: 2026-12-04, Claude
 
 ## Rules & gotchas
 - Needs Python 3.11 or older: mediapipe 0.10.9 `mp.solutions` API is missing on 3.13+.
